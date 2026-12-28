@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stand en uitslagen</title>
+<style>
+/* Publieke pagina bij de Speelschema-maker: leest de JSON van de web-app en toont nu bezig, stand, uitslagen en programma. */
+:root{color-scheme:light;--bg:#fff;--ink:#1d1d1b;--mute:#67605e;--line:#e7e0de;--panel:#faf5f4;--red:#cc2936;--salmon:#e8a598;--hi:#f8e4df;--nav:#fffffff2}
+:root.night{color-scheme:dark;--bg:#151413;--ink:#f2eeed;--mute:#a59d9b;--line:#35302f;--panel:#1e1c1b;--hi:#3a2624;--nav:#151413f2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{border-bottom:4px solid var(--red);padding:14px max(4vw,16px);display:flex;gap:12px;align-items:flex-start}
+.ttl{flex:1}
+h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.sub{margin:4px 0 0;color:var(--mute);font-size:15px}
+.live{color:var(--red);font-weight:700}
+.tools{display:flex;gap:6px;flex:none}
+.ic{width:42px;height:42px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:0}
+.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ic:hover{border-color:var(--mute)}
+#night .sun{display:none}.night #night .sun{display:block}.night #night .moon{display:none}
+.isfs #fs,.nofs #fs{display:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+nav{position:sticky;top:0;background:var(--nav);border-bottom:1px solid var(--line);padding:8px max(4vw,16px);display:flex;flex-wrap:wrap;gap:6px 14px;z-index:2}
+.grp{display:flex;flex-wrap:wrap;gap:6px}
+nav button{font:inherit;font-size:15px;font-weight:600;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+nav button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+nav .ev button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+main{padding:16px max(4vw,16px) 40px;max-width:1200px;margin:0 auto}
+.isfs main{max-width:none}
+h2{font-size:22px;margin:24px 0 8px}
+h3{font-size:18px;margin:16px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h3 small{font-weight:400;color:var(--mute);font-size:14px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:4px 28px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:first-child td{background:var(--hi)}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px;margin:6px 0 4px}
+.m{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:2px 8px;align-items:center;padding:7px 10px 8px;border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:8px;background:var(--bg)}
+.m .h{text-align:right;font-weight:600;overflow-wrap:anywhere;line-height:1.2}
+.m .a{font-weight:600;overflow-wrap:anywhere;line-height:1.2}
+.m .s{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center;min-width:48px}
+.m .info{grid-column:1/-1;font-size:12.5px;color:var(--mute);display:flex;gap:6px;flex-wrap:wrap;line-height:1.3}
+.m .w{font-weight:800}
+.m.done .s{color:var(--ink)}
+.ph{color:var(--mute);font-style:italic;font-weight:500!important}
+.rd{margin:16px 0 0;font-weight:700;font-size:16px}
+.podium{font-size:17px;margin:10px 0}
+.msg{padding:12px 14px;background:var(--panel);border-radius:8px}
+.err{background:color-mix(in srgb,var(--salmon) 40%,var(--bg))}
+.kl{font-size:12.5px;color:var(--mute);margin-left:6px;white-space:nowrap}
+/* Nu bezig */
+.nu h2{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-top:20px}
+.nu h2 .tag,.nu h3 .tag{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--red);color:#fff}
+.nu h3 .tag.later{background:var(--hi);color:var(--ink)}
+.nu h3{margin:12px 0 2px}
+.isfs .m .h,.isfs .m .a{font-size:clamp(16px,1.3vw,24px)}
+.isfs .m .s{font-size:clamp(18px,1.7vw,30px)}
+.isfs .mg{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+/* Teams */
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin:6px 0 10px}
+.tc{border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:10px 12px}
+.tc h4{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tc h4 small{font-size:13px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--hi);white-space:nowrap}
+.tc ol{margin:6px 0 0;padding-left:1.4em;font-size:15px}
+.tc p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.tbtn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline dotted 1px;text-underline-offset:3px}
+.tbtn:hover{color:var(--red)}
+.tlink{cursor:pointer}.tlink:hover{color:var(--red);text-decoration:underline dotted 1px;text-underline-offset:3px}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:14px;z-index:10}
+#dlg[hidden]{display:none}
+.dbox{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(820px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 50px #0005}
+.dbox h3{margin:0 0 4px;font-size:22px}
+.dbox .x{float:right;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px;cursor:pointer}
+.trt td,.trt th{white-space:nowrap}
+.trt tbody tr:first-child td{background:none}
+.uit{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:700}
+.uit-W{background:#d8f1df;color:#14632f}.uit-V{background:#f8d9d6;color:#8a1c26}.uit-G{background:var(--panel);color:var(--ink)}
+.night .uit-W{background:#1f3d29;color:#9fe0b3}.night .uit-V{background:#4a2224;color:#f5b8b2}
+.scroll{overflow-x:auto}
+@media(max-width:560px){.trt .hs{display:none}.trt td,.trt th{white-space:normal}.dbox{padding:14px}}
+footer{color:var(--mute);font-size:13px;padding:0 max(4vw,16px) 24px;text-align:center}
+@media(max-width:560px){th,td{padding:5px 4px}table{font-size:14px}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="ttl"><h1 id="titel">Stand en uitslagen</h1><p class="sub" id="sub">Gegevens laden…</p></div>
+  <div class="tools">
+    <button type="button" class="ic" id="night" aria-pressed="false" title="Nachtmodus aan" aria-label="Nachtmodus aan"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <button type="button" class="ic" id="fs" title="Volledig scherm (Esc om te sluiten)" aria-label="Volledig scherm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</header>
+<nav aria-label="Weergave"><div class="grp" id="tabs"><button type="button" data-tab="nu">Nu bezig</button><button type="button" data-tab="stand">Stand</button><button type="button" data-tab="uitslagen">Uitslagen</button><button type="button" data-tab="programma">Programma</button><button type="button" data-tab="teams">Teams</button></div><div class="grp ev" id="evs"></div></nav>
+<main id="main" aria-live="polite"></main>
+<div id="dlg" hidden></div>
+<footer id="voet">Ververst vanzelf elke 30 seconden.</footer>
+<script>
+// Plak hier de web-app-URL (eindigt op /exec). Je kunt hem ook meegeven als ?bron=... achter het adres van deze pagina.
+const BRON = 'https://script.google.com/macros/s/AKfycbwfFHbSaXIZ4Xa1xbtTaJhHDttLIgwdwCbWDIRwjqJixei2W_kwo8xx8EBJ58p06_5i/exec';
+
+const q = new URLSearchParams(location.search);
+const URL_ = q.get('bron') || BRON;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null, tab = q.get('tab') || 'stand', ev = q.get('onderdeel') || 'all', fout = '';
+
+// ---- dag/nacht: onthouden in deze browser; ?nacht=1 of ?nacht=0 in het adres gaat voor ----
+const NKEY = 'stand-nachtmodus';
+function zetNacht(aan) {
+  document.documentElement.classList.toggle('night', aan);
+  const b = $('#night'), t = aan ? 'Dagmodus aan' : 'Nachtmodus aan';
+  b.setAttribute('aria-pressed', String(aan)); b.title = t; b.setAttribute('aria-label', t);
+}
+{ let n = q.get('nacht'); if (n == null) { try { n = localStorage.getItem(NKEY); } catch (e) {} } zetNacht(n === '1'); }
+$('#night').addEventListener('click', () => { const aan = !document.documentElement.classList.contains('night'); zetNacht(aan); try { localStorage.setItem(NKEY, aan ? '1' : '0'); } catch (e) {} });
+
+// ---- volledig scherm: de knop verdwijnt in volledig scherm; eruit met Esc ----
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const kanFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+if (!kanFs) document.documentElement.classList.add('nofs');
+function fsSync() { document.documentElement.classList.toggle('isfs', !!fsEl()); $('#voet').textContent = fsEl() ? 'Druk op Esc om volledig scherm te sluiten. Ververst vanzelf elke 30 seconden.' : 'Ververst vanzelf elke 30 seconden.'; }
+document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+$('#fs').addEventListener('click', async () => {
+  const el = document.documentElement;
+  try { if (el.requestFullscreen) await el.requestFullscreen(); else el.webkitRequestFullscreen(); } catch (e) {}
+  setTimeout(fsSync, 150);
+});
+
+async function laad() {
+  if (!/^https?:\/\//.test(URL_)) { fout = 'Deze pagina weet nog niet waar de gegevens staan. Vul in stand.html bij BRON de web-app-URL in.'; teken(); return; }
+  try {
+    const r = await fetch(URL_ + (URL_.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    if (j && j.app === 'speelschema-maker') { D = j; fout = ''; }
+    else if (!D) fout = 'Er is nog niets gepubliceerd.';
+  } catch (e) {
+    fout = D ? 'Verbinding even weg; de gegevens hieronder kunnen verouderd zijn.' : 'De gegevens konden niet worden geladen.';
+  }
+  teken();
+}
+
+const tijd = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); };
+const zicht = naam => ev === 'all' || naam === ev;
+const meerdere = () => D && D.events.length > 1;
+
+function teken() {
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  if (!D) { $('#main').innerHTML = `<p class="msg${fout ? ' err' : ''}">${esc(fout || 'Gegevens laden…')}</p>`; $('#sub').textContent = ''; return; }
+  document.title = D.name + ' – stand en uitslagen';
+  $('#titel').textContent = D.name;
+  const gedaan = D.matches.filter(m => m.hs != null).length;
+  $('#sub').innerHTML = [D.dateText && esc(D.dateText), `${gedaan} van ${D.matches.length} wedstrijden gespeeld`, D.live ? '<span class="live">● toernooi bezig</span>' : '', `bijgewerkt ${tijd(D.updated)}`].filter(Boolean).join(' · ');
+  if (ev !== 'all' && !D.events.some(e => e.name === ev)) ev = 'all';
+  $('#evs').innerHTML = meerdere() ? [`<button type="button" data-ev="all" aria-pressed="${ev === 'all'}">Alle onderdelen</button>`, ...D.events.map(e => `<button type="button" data-ev="${esc(e.name)}" aria-pressed="${ev === e.name}">${esc(e.name)}</button>`)].join('') : '';
+  const kop = fout ? `<p class="msg err">${esc(fout)}</p>` : '';
+  $('#main').innerHTML = kop + (tab === 'nu' ? nuBezig() : tab === 'uitslagen' ? uitslagen() : tab === 'programma' ? programma() : tab === 'teams' ? teams() : stand());
+}
+
+// ---- Nu bezig: per onderdeel de huidige ronde, met daaronder de laatste uitslagen ----
+const pad = n => String(n).padStart(2, '0');
+const vandaag = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const minuten = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+// Op de toernooidag (of als de klok loopt) volgt de huidige ronde de klok: de laatste ronde die al begonnen is.
+// Zijn daarvan alle uitslagen binnen, dan toont de pagina de volgende ronde. Op een andere dag: de eerste ronde met open wedstrijden.
+function huidige(lijst) {
+  const rondes = [...new Set(lijst.map(m => m.round))].sort((a, b) => a - b);
+  const van = r => lijst.filter(m => m.round === r), open = r => van(r).some(m => m.hs == null);
+  if (!rondes.some(open)) return null;
+  if (D.live || D.date === vandaag()) {
+    const nu = new Date(), n = nu.getHours() * 60 + nu.getMinutes();
+    let i = -1; rondes.forEach((r, j) => { const t = minuten(van(r)[0].time); if (t != null && t <= n) i = j; });
+    if (i < 0) return { ronde: rondes[0], later: true };
+    if (open(rondes[i])) return { ronde: rondes[i], later: false };
+    const volgende = rondes.slice(i + 1).find(open);
+    if (volgende != null) return { ronde: volgende, later: true };
+    return { ronde: rondes.slice(0, i).reverse().find(open), later: false };
+  }
+  return { ronde: rondes.find(open), later: false };
+}
+function laatste(lijst) {
+  const gespeeld = lijst.filter(m => m.hs != null);
+  if (!gespeeld.length) return null;
+  const r = Math.max(...gespeeld.map(m => m.round));
+  return { ronde: r, ms: gespeeld.filter(m => m.round === r) };
+}
+const rij = ms => `<div class="mg">${ms.map(regel).join('')}</div>`;
+// Nu bezig: bovenaan de laatste uitslagen van elk onderdeel, daaronder de huidige ronde.
+function nuBezig() {
+  const E = D.events.filter(e => zicht(e.name)), kop = e => meerdere() ? esc(e.name) + ' · ' : '';
+  let a = '', b = '';
+  for (const e of E) {
+    const lijst = D.matches.filter(m => m.event === e.name), cur = huidige(lijst), last = laatste(lijst);
+    if (cur) { const ms = lijst.filter(m => m.round === cur.ronde);
+      a += `<h3>${kop(e)}Ronde ${cur.ronde} <small>${esc(ms[0].time)}</small><span class="tag${cur.later ? ' later' : ''}">${cur.later ? 'straks' : 'nu bezig'}</span></h3>` + rij(ms); }
+    else a += `<h3>${kop(e)}Alle wedstrijden zijn gespeeld</h3>`;
+    b += last ? `<h3>${kop(e)}Ronde ${last.ronde} <small>${esc(last.ms[0].time)}</small></h3>` + rij(last.ms) : `<h3>${kop(e)}Nog geen uitslagen</h3>`;
+  }
+  return `<div class="nu"><h2>Laatste uitslagen</h2>${b}<h2>Huidige ronde</h2>${a}</div>`;
+}
+
+const klas = (E, naam) => { for (const g of E.teams || []) for (const t of g.teams) if (t.name === naam) return t.klas || ''; return ''; };
+function stand() {
+  let h = '';
+  for (const E of D.events) {
+    if (!zicht(E.name)) continue;
+    if (meerdere()) h += `<h2>${esc(E.name)}</h2>`;
+    for (const X of E.phases) {
+      if (E.phases.length > 1 || !meerdere()) h += `<h2${meerdere() ? ' style="font-size:19px"' : ''}>${esc(X.name)}</h2>`;
+      if (X.kind === 'poules') {
+        if (X.pending) { h += `<p class="msg">De indeling volgt zodra de vorige fase klaar is.</p>`; continue; }
+        h += `<div class="grid">${X.poules.map(p => `<section><h3><span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)} <small>${p.played} van ${p.total} gespeeld</small></h3>
+          <table><thead><tr><th class="n">#</th><th>Team</th><th class="n" title="Gespeeld">G</th><th class="n hide-s" title="Gewonnen">W</th><th class="n hide-s" title="Gelijk">GL</th><th class="n hide-s" title="Verloren">V</th><th class="n" title="Saldo">+/−</th><th class="n">Pnt</th></tr></thead>
+          <tbody>${p.rows.map(r => { const k = r.klas || klas(E, r.team); return `<tr><td class="n">${r.pos}</td><td><button type="button" class="tbtn" data-team="${esc(r.team)}" data-tev="${esc(E.name)}">${esc(r.team)}</button>${k ? `<span class="kl">${esc(k)}</span>` : ''}</td><td class="n">${r.g}</td><td class="n hide-s">${r.w}</td><td class="n hide-s">${r.d}</td><td class="n hide-s">${r.l}</td><td class="n">${r.sd > 0 ? '+' : ''}${r.sd}</td><td class="n"><b>${r.pts}</b></td></tr>`; }).join('')}</tbody></table></section>`).join('')}</div>`;
+      } else {
+        const ms = D.matches.filter(m => m.ko && m.event === E.name && m.phase === X.name);
+        if (X.podium && X.podium.length) h += `<p class="podium"><b>Eindstand:</b> ${X.podium.map((t, i) => `${i + 1}. ${esc(t)}`).join(' · ')}</p>`;
+        for (const rd of X.rounds) { const l = ms.filter(m => m.stage === rd); if (l.length) h += `<p class="rd">${esc(rd)}</p>` + rij(l); }
+      }
+    }
+    h += `<p class="sub">Winst ${E.win} punten, gelijk ${E.draw}, verlies 0.</p>`;
+  }
+  return h || '<p class="msg">Nog geen poules.</p>';
+}
+
+function regel(m) {
+  const s = m.hs != null ? `${m.hs} – ${m.as}` : '–';
+  const kl = (naam) => (!m.known ? ' ph' : '') + (m.winner && m.winner === naam ? ' w' : '');
+  // Onderdeel, ronde en tijd staan al in de kop boven de kaartjes; alleen in de knock-out (Stand) staat de tijd erbij.
+  const info = [esc(m.group), esc(m.field), tab === 'stand' ? esc(m.time) : '', m.ref ? 'scheids ' + esc(m.ref) : ''].filter(Boolean).join(' · ');
+  // Bekende teams zijn aanklikbaar: dan verschijnen al hun uitslagen.
+  const tm = (naam, c) => m.known ? `<span class="${c}${kl(naam)} tlink" role="button" tabindex="0" data-team="${esc(naam)}" data-tev="${esc(m.event)}">${esc(naam)}</span>` : `<span class="${c}${kl(naam)}">${esc(naam)}</span>`;
+  return `<div class="m${m.hs != null ? ' done' : ''}" style="--c:${esc(m.color)}"><span class="info">${info}</span>${tm(m.home, 'h')}<span class="s">${s}</span>${tm(m.away, 'a')}</div>`;
+}
+
+// Wedstrijden per ronde in blokken naast elkaar; volgorde: voor uitslagen de nieuwste ronde bovenaan.
+function perRonde(l, nieuwsteEerst) {
+  const groepen = [];
+  for (const m of l) { const k = m.event + '|' + m.round; let g = groepen.find(x => x.k === k); if (!g) groepen.push(g = { k, m0: m, ms: [] }); g.ms.push(m); }
+  if (nieuwsteEerst) groepen.sort((a, b) => b.m0.time.localeCompare(a.m0.time) || b.m0.round - a.m0.round);
+  return groepen.map(g => `<p class="rd">${esc(g.m0.time)} · ronde ${g.m0.round}${meerdere() ? ' · ' + esc(g.m0.event) : ''}</p>` + rij(g.ms)).join('');
+}
+function uitslagen() {
+  const l = D.matches.filter(m => m.hs != null && zicht(m.event));
+  return l.length ? `<p class="sub">Nieuwste ronde bovenaan.</p>` + perRonde(l, true) : '<p class="msg">Nog geen uitslagen.</p>';
+}
+function programma() {
+  const l = D.matches.filter(m => m.hs == null && zicht(m.event));
+  return l.length ? perRonde(l, false) : '<p class="msg">Alle wedstrijden zijn gespeeld.</p>';
+}
+
+// Teams: per poule de teams met hun klas en leerlingen.
+function teams() {
+  let h = '';
+  for (const E of D.events) {
+    if (!zicht(E.name) || !(E.teams || []).length) continue;
+    if (meerdere()) h += `<h2>${esc(E.name)}</h2>`;
+    const fases = new Set(E.teams.map(g => g.phase));
+    for (const g of E.teams) {
+      h += `<h3><span class="dot" style="background:${esc(g.color)}"></span>${fases.size > 1 ? esc(g.phase) + ' · ' : ''}${esc(g.poule)} <small>${g.teams.length} teams</small></h3><div class="tg">`;
+      h += g.teams.map(t => `<div class="tc" style="--c:${esc(g.color)}"><h4><button type="button" class="tbtn" data-team="${esc(t.name)}" data-tev="${esc(E.name)}">${esc(t.name)}</button>${t.klas ? `<small>${esc(t.klas)}</small>` : ''}</h4>${t.players && t.players.length ? `<ol>${t.players.map(n => `<li>${esc(n)}</li>`).join('')}</ol>` : t.count ? `<p>${t.count} leerlingen</p>` : '<p>Nog geen leerlingen ingevuld</p>'}</div>`).join('') + '</div>';
+    }
+  }
+  return h || '<p class="msg">Er zijn nog geen teams gepubliceerd.</p>';
+}
+
+// Uitslagen van één team: klik op een teamnaam in de stand.
+function teamUitslagen(evNaam, team) {
+  const E = D.events.find(e => e.name === evNaam);
+  const ms = D.matches.filter(m => m.event === evNaam && m.known && (m.home === team || m.away === team));
+  const t = { W: 0, G: 0, V: 0 }, gf = [0, 0], lab = { W: 'winst', G: 'gelijk', V: 'verlies' };
+  const fases = new Set(ms.map(m => m.phase)).size > 1;
+  const rows = ms.map(m => {
+    let u = '';
+    if (m.hs != null) { const thuis = m.home === team, v = thuis ? m.hs - m.as : m.as - m.hs; u = v > 0 ? 'W' : v < 0 ? 'V' : 'G';
+      if (m.ko && v === 0 && m.winner) u = m.winner === team ? 'W' : 'V';
+      t[u]++; gf[0] += thuis ? m.hs : m.as; gf[1] += thuis ? m.as : m.hs; }
+    const b = n => n === team ? `<b>${esc(n)}</b>` : esc(n);
+    return `<tr><td class="n">${m.round}</td><td class="n hs">${esc(m.time)}</td><td class="hs">${esc(m.field)}</td><td class="hs">${fases ? esc(m.phase) + ' · ' : ''}${esc(m.group)}</td><td>${b(m.home)} – ${b(m.away)}</td><td class="n">${m.hs != null ? `${m.hs}–${m.as}` : '–'}</td><td>${u ? `<span class="uit uit-${u}">${lab[u]}</span>` : '<span class="sub">nog niet gespeeld</span>'}</td></tr>`;
+  }).join('');
+  const d = $('#dlg'), prev = document.activeElement;
+  d.innerHTML = `<div class="dbox" role="dialog" aria-modal="true" aria-labelledby="trt"><button type="button" class="x" data-x aria-label="Sluiten">×</button><h3 id="trt">${esc(team)}</h3>
+    <p class="sub">${meerdere() ? esc(E ? E.name : '') + ' · ' : ''}${t.W + t.G + t.V} gespeeld · ${t.W} gewonnen · ${t.G} gelijk · ${t.V} verloren · doelpunten ${gf[0]}–${gf[1]}</p>
+    <div class="scroll"><table class="trt"><thead><tr><th class="n">Ronde</th><th class="n hs">Tijd</th><th class="hs">Veld</th><th class="hs">Poule</th><th>Wedstrijd</th><th class="n">Uitslag</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">Geen wedstrijden gevonden.</td></tr>'}</tbody></table></div></div>`;
+  d.hidden = false; d.querySelector('[data-x]').focus();
+  const sluit = () => { d.hidden = true; d.innerHTML = ''; document.removeEventListener('keydown', toets); prev && prev.focus && prev.focus(); };
+  const toets = e => { if (e.key === 'Escape') sluit(); };
+  document.addEventListener('keydown', toets);
+  d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) sluit(); };
+}
+$('#main').addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) teamUitslagen(b.dataset.tev, b.dataset.team); });
+$('#main').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tlink')) { e.preventDefault(); teamUitslagen(e.target.dataset.tev, e.target.dataset.team); } });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; teken(); } });
+$('#evs').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) { ev = b.dataset.ev; teken(); } });
+laad();
+setInterval(laad, 30000);
+</script>
+</body>
+</html>
